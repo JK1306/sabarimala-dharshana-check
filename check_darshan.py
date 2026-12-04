@@ -36,7 +36,7 @@ USER_AGENT = setting(
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
 )
-STATE_FILE = HERE / setting("STATE_FILE", "last_alerted.json")  # avoids re-alerting same dates
+STATE_FILE = HERE / setting("STATE_FILE", "state.json")  # see load_state()
 
 
 def log(msg: str) -> None:
@@ -88,46 +88,63 @@ def fetch_available_dates() -> list[str]:
     return r.json().get("availableDatesList") or []
 
 
-def load_alerted() -> set[str]:
+# State survives between runs (on GitHub Actions via cache):
+#   alerted_dates    - dates already alerted that are still open
+#   login_alert_sent - one "login failing" alert until a login succeeds
+def load_state() -> dict:
     try:
-        return set(json.loads(STATE_FILE.read_text()))
+        return json.loads(STATE_FILE.read_text())
     except (FileNotFoundError, ValueError):
-        return set()
+        return {}
 
 
-login_alert_sent = False  # one "login failing" alert until a login succeeds
+def save_state(state: dict) -> None:
+    STATE_FILE.write_text(json.dumps(state))
+
+
+def alert_login_failure(state: dict, msg: str) -> None:
+    if not state.get("login_alert_sent"):
+        state["login_alert_sent"] = notify(msg)
 
 
 def check_once() -> None:
-    global login_alert_sent
+    state = load_state()
+    try:
+        _check(state)
+    finally:
+        save_state(state)
+
+
+def _check(state: dict) -> None:
     if not auth_token and not login():
-        if not login_alert_sent:
-            login_alert_sent = notify("⚠️ Sabarimala check: login failed. Check credentials.")
+        alert_login_failure(state, "⚠️ Sabarimala check: login failed. Check credentials.")
         return
 
     for attempt in (1, 2):  # second attempt only after a re-login
         try:
             dates = fetch_available_dates()
-            login_alert_sent = False
+            state["login_alert_sent"] = False
             break
         except HTTPStatusError as e:
             log(f"HTTP {e.status}")
             if attempt == 1 and e.status in RELOGIN_CODES and login():
                 continue
-            if e.status in RELOGIN_CODES and not login_alert_sent:
-                login_alert_sent = notify(f"⚠️ Sabarimala check: HTTP {e.status} even after login. Check credentials.")
+            if e.status in RELOGIN_CODES:
+                alert_login_failure(state, f"⚠️ Sabarimala check: HTTP {e.status} even after login. Check credentials.")
             return
         except (OSError, ValueError) as e:  # network error / bad JSON
             log(f"request failed: {type(e).__name__}")
             return
 
     log(f"available: {dates or 'none'}")
-    if set(dates) - load_alerted():
+    current = set(dates)
+    # Forget dates that are no longer open, so a date released again alerts again.
+    alerted = set(state.get("alerted_dates", [])) & current
+    if current - alerted:
         msg = "🛕 Sabarimala darshan dates available:\n" + "\n".join(f"• {d}" for d in sorted(dates)) + f"\n\nBook: {BOOKING_URL}"
         if notify(msg):
-            STATE_FILE.write_text(json.dumps(dates))
-    elif not dates:
-        STATE_FILE.unlink(missing_ok=True)  # reset so the next opening alerts again
+            alerted = current
+    state["alerted_dates"] = sorted(alerted)
 
 
 if __name__ == "__main__":

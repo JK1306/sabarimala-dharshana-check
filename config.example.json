@@ -10,7 +10,7 @@
 
   "CHECK_INTERVAL_SECONDS": 300,
   "REQUEST_TIMEOUT_SECONDS": 30,
-  "STATE_FILE": "last_alerted.json",
+  "STATE_FILE": "state.json",
   "USER_AGENT": "",
 
   "TELEGRAM_BOT_TOKEN": "",

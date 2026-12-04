@@ -1,7 +1,8 @@
 # Sabarimala darshan check
 
 Calls the eDarshan summary API and sends a Telegram alert listing the dates when
-`availableDatesList` is not empty. Alerts once per new set of dates (tracked in `last_alerted.json`).
+`availableDatesList` is not empty. Alerts only for newly opened dates; a date that gets booked out
+and released again alerts again (tracked in `state.json`).
 
 Logs in with your username/password to get the `Tof-Auth-Token`, and logs in again when the
 darshan API returns 401/403/404 (configurable). Alerts if login keeps failing.
@@ -22,3 +23,13 @@ Setup (once):
 python check_darshan.py               # uses CHECK_INTERVAL_SECONDS
 python check_darshan.py --interval 0  # run once (use this from cron)
 ```
+
+## GitHub Actions
+
+Workflow: `.github/workflows/check_darshan.yml` (runs every 5 min; `state.json` is kept between runs via cache).
+
+1. Create a repo with this folder's contents at the root. Public = unlimited free minutes;
+   private = 2,000 min/month, so change the cron to `*/30 * * * *`.
+2. Repo → Settings → Secrets and variables → Actions → add secrets:
+   `SABARIMALA_USERNAME`, `SABARIMALA_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+3. Actions tab → "Sabarimala darshan check" → **Run workflow** once to test. Logs are in each run.

@@ -24,6 +24,21 @@ python check_darshan.py               # uses CHECK_INTERVAL_SECONDS
 python check_darshan.py --interval 0  # run once (use this from cron)
 ```
 
+## Vercel (Mumbai region) + cron-job.org
+
+`api/check.py` is an endpoint that runs one check. `vercel.json` pins it to Mumbai (`bom1`).
+State is kept in Upstash Redis (Vercel has no lasting files).
+
+1. vercel.com → **Add New → Project** → import this GitHub repo → Deploy.
+2. Project → **Storage** → create/connect an **Upstash Redis** database (free). This adds `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+3. Project → **Settings → Environment Variables**: add `SABARIMALA_USERNAME`, `SABARIMALA_PASSWORD`,
+   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `CRON_SECRET` (any long random string).
+4. **Deployments → Redeploy** so the variables take effect.
+5. Test: open `https://<your-app>.vercel.app/api/check?key=<CRON_SECRET>` → expect `{"status": "ok", ...}`.
+6. cron-job.org (free) → **Create cronjob** → that URL, every 5 minutes.
+
+Logs: Vercel project → **Logs**.
+
 ## GitHub Actions
 
 Workflow: `.github/workflows/check_darshan.yml` (runs every 5 min; `state.json` is kept between runs via cache).

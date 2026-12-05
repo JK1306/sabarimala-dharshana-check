@@ -92,15 +92,34 @@ def fetch_available_dates() -> list[str]:
 # State survives between runs (on GitHub Actions via cache):
 #   alerted_dates    - dates already alerted that are still open
 #   login_alert_sent - one "login failing" alert until a login succeeds
+# Where state lives: Upstash Redis when configured (Vercel, which has no lasting files), else STATE_FILE.
+# Vercel's Upstash integration sets KV_REST_API_*; a direct Upstash database gives UPSTASH_REDIS_REST_*.
+REDIS_URL = setting("KV_REST_API_URL") or setting("UPSTASH_REDIS_REST_URL")
+REDIS_TOKEN = setting("KV_REST_API_TOKEN") or setting("UPSTASH_REDIS_REST_TOKEN")
+REDIS_KEY = setting("STATE_REDIS_KEY", "sabarimala:state")
+
+
+def _redis(*command: str):
+    r = http_post(REDIS_URL, headers={"authorization": f"Bearer {REDIS_TOKEN}", "content-type": "application/json"},
+                  body=json.dumps(command).encode(), timeout=TIMEOUT)
+    if not r.ok:
+        raise OSError(f"redis HTTP {r.status}")
+    return r.json().get("result")
+
+
 def load_state() -> dict:
     try:
-        return json.loads(STATE_FILE.read_text())
+        raw = _redis("GET", REDIS_KEY) if REDIS_URL else STATE_FILE.read_text()
+        return json.loads(raw) if raw else {}
     except (FileNotFoundError, ValueError):
         return {}
 
 
 def save_state(state: dict) -> None:
-    STATE_FILE.write_text(json.dumps(state))
+    if REDIS_URL:
+        _redis("SET", REDIS_KEY, json.dumps(state))
+    else:
+        STATE_FILE.write_text(json.dumps(state))
 
 
 def alert_login_failure(state: dict, msg: str) -> None:
@@ -108,18 +127,20 @@ def alert_login_failure(state: dict, msg: str) -> None:
         state["login_alert_sent"] = notify(msg)
 
 
-def check_once() -> None:
-    state = load_state()
+def check_once() -> dict:
+    """Run one check. Returns a short summary (used as the Vercel endpoint's reply)."""
+    state = load_state()  # if storage is down, fail now rather than re-alert with empty state
     try:
-        _check(state)
+        status, available = _check(state)
     finally:
         save_state(state)
+    return {"status": status, "available": available}
 
 
-def _check(state: dict) -> None:
+def _check(state: dict) -> tuple[str, list]:
     if not auth_token and not login():
         alert_login_failure(state, "⚠️ Sabarimala check: login failed. Check credentials.")
-        return
+        return "login_failed", []
 
     for attempt in (1, 2):  # second attempt only after a re-login
         try:
@@ -132,10 +153,10 @@ def _check(state: dict) -> None:
                 continue
             if e.status in RELOGIN_CODES:
                 alert_login_failure(state, f"⚠️ Sabarimala check: HTTP {e.status} even after login. Check credentials.")
-            return
+            return f"http_{e.status}", []
         except (OSError, ValueError) as e:  # network error / bad JSON
             log(f"request failed: {type(e).__name__}")
-            return
+            return "request_failed", []
 
     log(f"available: {dates or 'none'}")
     current = set(dates)
@@ -146,6 +167,7 @@ def _check(state: dict) -> None:
         if notify(msg):
             alerted = current
     state["alerted_dates"] = sorted(alerted)
+    return "ok", sorted(dates)
 
 
 if __name__ == "__main__":

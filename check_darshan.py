@@ -70,7 +70,8 @@ def login() -> bool:
         return False
     token = r.headers.get("tof-auth-token")
     if not r.ok or not token:
-        log(f"login failed: HTTP {r.status}, token {'present' if token else 'missing'}")
+        log(f"login failed: HTTP {r.status}, token {'present' if token else 'missing'}, "
+            f"reply: {r.body[:300].decode(errors='replace')}")
         return False
     auth_token = token
     log("logged in, new token")

@@ -1,0 +1,18 @@
+{
+  "SABARIMALA_USERNAME": "9444725106",
+  "SABARIMALA_PASSWORD": "J@!k!$h0r3",
+  "SABARIMALA_AUTH_TOKEN": "",
+  "SABARIMALA_DARSHAN_ID": "100001",
+  "SABARIMALA_API_URL": "https://sabarimalaonline.org/api/eDarshan/darshansummary/{darshan_id}",
+  "SABARIMALA_LOGIN_URL": "https://sabarimalaonline.org/api/tof/authenticateEntry",
+  "SABARIMALA_BOOKING_URL": "https://sabarimalaonline.org",
+  "RELOGIN_STATUS_CODES": [401, 403, 404],
+
+  "CHECK_INTERVAL_SECONDS": 300,
+  "REQUEST_TIMEOUT_SECONDS": 30,
+  "STATE_FILE": "state.json",
+  "USER_AGENT": "",
+
+  "TELEGRAM_BOT_TOKEN": "8956313239:AAF_NcPeN1TEw7sWvkEPR3TnnhzodM2QsO4",
+  "TELEGRAM_CHAT_ID": "5899056122"
+}

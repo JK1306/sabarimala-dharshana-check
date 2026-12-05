@@ -1,0 +1,8 @@
+[project]
+name = "sabarimala-darshan-check"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = []  # standard library only
+
+[tool.vercel]
+entrypoint = "api.check:handler"

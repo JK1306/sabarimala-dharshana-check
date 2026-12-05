@@ -1,0 +1,40 @@
+name: Sabarimala darshan check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 min (public repo). Private repo: use "*/30 * * * *" to stay in free minutes.
+  workflow_dispatch:         # "Run workflow" button for manual runs
+
+concurrency:
+  group: darshan-check       # never two runs at once (they share state)
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Load state.json from the previous run (alerted dates, login alert flag)
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: darshan-state-${{ github.run_id }}
+          restore-keys: darshan-state-
+
+      - name: Check availability
+        run: python3 check_darshan.py --interval 0
+        env:
+          SABARIMALA_USERNAME: ${{ secrets.SABARIMALA_USERNAME }}
+          SABARIMALA_PASSWORD: ${{ secrets.SABARIMALA_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SABARIMALA_DARSHAN_ID: ${{ vars.SABARIMALA_DARSHAN_ID }}   # optional; empty = default
+
+      # Save state.json for the next run (each run saves a new cache entry)
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state.json
+          key: darshan-state-${{ github.run_id }}

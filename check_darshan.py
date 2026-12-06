@@ -118,7 +118,7 @@ def load_state() -> dict:
     if IN_MEMORY:
         return dict(_memory_state)
     try:
-        raw = _redis("GET", REDIS_KEY) if REDIS_URL else STATE_FILE.read_text()
+        raw = _redis("GET", REDIS_KEY) if REDIS_URL else ""
         return json.loads(raw) if raw else {}
     except (FileNotFoundError, ValueError):
         return {}

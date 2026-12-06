@@ -130,8 +130,8 @@ def save_state(state: dict) -> None:
         _memory_state.update(state)
     elif REDIS_URL:
         _redis("SET", REDIS_KEY, json.dumps(state))
-    else:
-        STATE_FILE.write_text(json.dumps(state))
+    # else:
+    #     # STATE_FILE.write_text(json.dumps(state))
 
 
 def alert_login_failure(state: dict, msg: str) -> None:

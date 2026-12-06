@@ -129,6 +129,9 @@ def alert_login_failure(state: dict, msg: str) -> None:
 
 def check_once() -> dict:
     """Run one check. Returns a short summary (used as the Vercel endpoint's reply)."""
+    if setting("VERCEL") and not (REDIS_URL and REDIS_TOKEN):  # Vercel sets VERCEL=1; its files are read-only
+        raise OSError("Redis not configured: set KV_REST_API_URL/KV_REST_API_TOKEN "
+                      "(or UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN) and redeploy")
     state = load_state()  # if storage is down, fail now rather than re-alert with empty state
     try:
         status, available = _check(state)

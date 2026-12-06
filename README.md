@@ -27,10 +27,10 @@ python check_darshan.py --interval 0  # run once (use this from cron)
 ## Vercel (Mumbai region) + cron-job.org
 
 `api/check.py` is an endpoint that runs one check. `vercel.json` pins it to Mumbai (`bom1`).
-State is kept in Upstash Redis (Vercel has no lasting files).
+State: Upstash Redis if connected, else in memory (may repeat alerts).
 
 1. vercel.com → **Add New → Project** → import this GitHub repo → Deploy.
-2. Project → **Storage** → create/connect an **Upstash Redis** database (free). This adds `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+2. Optional: Project → **Storage** → connect **Upstash Redis** (free). Without it, the alerted-dates memory is lost whenever Vercel restarts the function, so alerts may repeat.
 3. Project → **Settings → Environment Variables**: add `SABARIMALA_USERNAME`, `SABARIMALA_PASSWORD`,
    `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `CRON_SECRET` (any long random string).
 4. **Deployments → Redeploy** so the variables take effect.

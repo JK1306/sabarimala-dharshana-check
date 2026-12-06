@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -100,7 +101,8 @@ def fetch_available_dates() -> list[str]:
 REDIS_URL = setting("KV_REST_API_URL") or setting("UPSTASH_REDIS_REST_URL")
 REDIS_TOKEN = setting("KV_REST_API_TOKEN") or setting("UPSTASH_REDIS_REST_TOKEN")
 REDIS_KEY = setting("STATE_REDIS_KEY", "sabarimala:state")
-IN_MEMORY = bool(setting("VERCEL")) and not (REDIS_URL and REDIS_TOKEN)  # Vercel sets VERCEL=1
+_read_only = bool(setting("VERCEL")) or not os.access(STATE_FILE.parent, os.W_OK)  # Vercel: /var/task is read-only
+IN_MEMORY = _read_only and not (REDIS_URL and REDIS_TOKEN)
 _memory_state: dict = {}
 
 
